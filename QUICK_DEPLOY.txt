@@ -1,0 +1,40 @@
+═══════════════════════════════════════════════════════════════
+  QUICK DEPLOYMENT COMMANDS - Copy and Paste These
+═══════════════════════════════════════════════════════════════
+
+STEP 1: Open PowerShell in this folder
+  1. Open File Explorer
+  2. Navigate to: C:\Users\ayush\Downloads\football-recruitment-analytics-20251022T081652Z-1-001\football-recruitment-analytics
+  3. Click in address bar, type: powershell, press Enter
+
+STEP 2: Run these commands (copy one at a time):
+
+  git init
+
+  git add .
+
+  git commit -m "Ready for Streamlit Cloud"
+
+STEP 3: Create GitHub repository
+  - Go to: https://github.com/new
+  - Name: football-analytics-pro
+  - Make it PUBLIC
+  - Click "Create repository"
+
+STEP 4: Push to GitHub (replace YOUR_USERNAME):
+
+  git remote add origin https://github.com/YOUR_USERNAME/football-analytics-pro.git
+
+  git branch -M main
+
+  git push -u origin main
+
+STEP 5: Deploy on Streamlit Cloud
+  - Go to: https://share.streamlit.io
+  - Sign in with GitHub
+  - Click "New app"
+  - Select your repository
+  - Main file: dashboard/enhanced_app.py
+  - Click "Deploy"
+
+═══════════════════════════════════════════════════════════════
