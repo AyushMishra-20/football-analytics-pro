@@ -171,9 +171,17 @@ def _check_football_data_health() -> dict:
     try:
         collector = FootballDataCollector()
         df = collector.get_competitions()
-        return {"ok": not df.empty, "count": len(df), "error": None}
+        if df is None:
+            return {"ok": False, "count": 0, "error": "API returned None"}
+        return {"ok": not df.empty, "count": len(df) if not df.empty else 0, "error": None}
     except Exception as e:
-        return {"ok": False, "count": 0, "error": str(e)}
+        error_msg = str(e)
+        # Provide helpful error messages
+        if "403" in error_msg or "Forbidden" in error_msg:
+            error_msg = "403 Forbidden: Invalid API key or insufficient permissions"
+        elif "429" in error_msg:
+            error_msg = "429 Rate Limit: Too many requests. Please wait."
+        return {"ok": False, "count": 0, "error": error_msg}
 
 @st.cache_data(show_spinner=False, ttl=120)
 def _check_sportsdb_health(sample_query: str = "bruno") -> dict:
@@ -185,10 +193,26 @@ def _check_sportsdb_health(sample_query: str = "bruno") -> dict:
     except Exception as e:
         return {"ok": False, "count": 0, "error": str(e)}
 
+@st.cache_data(show_spinner=False, ttl=120)
+def _check_sportmonks_health() -> dict:
+    try:
+        collector = FootballDataCollector()
+        df = collector.get_competitions_sportmonks()
+        if df is None:
+            return {"ok": False, "count": 0, "error": "API returned None"}
+        return {"ok": not df.empty, "count": len(df) if not df.empty else 0, "error": None}
+    except Exception as e:
+        error_msg = str(e)
+        if "403" in error_msg or "Forbidden" in error_msg:
+            error_msg = "403 Forbidden: Invalid API key"
+        elif "429" in error_msg:
+            error_msg = "429 Rate Limit: Too many requests"
+        return {"ok": False, "count": 0, "error": error_msg}
+
 def api_status_panel():
     fd_key_present = bool(os.getenv('FOOTBALL_DATA_API_KEY'))
     rapid_key_present = bool(os.getenv('RAPID_API_KEY'))
-    col1, col2, col3 = st.columns(3)
+    col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.caption("Football-Data.org")
         if fd_key_present:
@@ -202,6 +226,19 @@ def api_status_panel():
         else:
             st.warning("Key missing")
     with col2:
+        st.caption("Sportmonks")
+        sm_key_present = bool(os.getenv('SPORTMONKS_API_KEY'))
+        if sm_key_present:
+            sm = _check_sportmonks_health()
+            if sm.get("ok"):
+                st.success(f"✅ OK · {sm.get('count')} leagues")
+            else:
+                st.error("❌ Unavailable")
+                if sm.get("error"):
+                    st.code(sm.get("error")[:220])
+        else:
+            st.warning("Key missing")
+    with col3:
         st.caption("TheSportsDB (Free)")
         ra = _check_sportsdb_health()
         if ra.get("ok"):
@@ -210,9 +247,9 @@ def api_status_panel():
             st.error("❌ Unavailable")
             if ra.get("error"):
                 st.code(ra.get("error")[:220])
-    with col3:
+    with col4:
         st.caption("Cache & Session")
-        st.info("Use ‘R’ to rerun after changing .env")
+        st.info("Use 'R' to rerun after changing .env")
 
 def main_header():
     """Display the main header with modern styling"""
@@ -493,24 +530,33 @@ def dashboard_page():
     api_status_panel()
     
     # Fetch real data for metrics
+    competitions = pd.DataFrame()  # Initialize to prevent UnboundLocalError
+    competition_count = 0
+    team_count = 0
+    
     try:
         competitions = st.session_state.data_collector.get_competitions()
-        competition_count = len(competitions) if not competitions.empty else 0
-        
-        # Get teams count if we have competition data
-        team_count = 0
-        if not competitions.empty and not st.session_state.teams_data.empty:
-            team_count = len(st.session_state.teams_data)
-        elif not competitions.empty:
-            # Try to get teams from first competition
-            try:
-                first_comp = competitions.iloc[0]['id']
-                teams = st.session_state.data_collector.get_teams(first_comp)
-                team_count = len(teams) if not teams.empty else 0
-            except:
-                team_count = 0
+        if competitions is not None and not competitions.empty:
+            competition_count = len(competitions)
+            
+            # Get teams count if we have competition data
+            if not st.session_state.teams_data.empty:
+                team_count = len(st.session_state.teams_data)
+            else:
+                # Try to get teams from first competition
+                try:
+                    first_comp = competitions.iloc[0]['id']
+                    teams = st.session_state.data_collector.get_teams(first_comp)
+                    team_count = len(teams) if teams is not None and not teams.empty else 0
+                except Exception as e:
+                    print(f"Could not fetch teams: {e}")
+                    team_count = 0
+        else:
+            competition_count = 0
+            team_count = 0
     except Exception as e:
         st.error(f"Error fetching data: {str(e)}")
+        competitions = pd.DataFrame()
         competition_count = 0
         team_count = 0
     
@@ -524,10 +570,17 @@ def dashboard_page():
         metric_card("Teams Available", f"{team_count}", "From API", "success")
     
     with col3:
-        metric_card("API Status", "✅ Connected", "Football-Data.org", "success")
+        # Show actual API status based on whether we got data
+        if competition_count > 0:
+            metric_card("API Status", "✅ Connected", "Football-Data.org", "success")
+        else:
+            metric_card("API Status", "⚠️ Demo Mode", "No API key or invalid", "warning")
     
     with col4:
-        metric_card("Data Sources", "1 Active", "Real-time", "normal")
+        if competition_count > 0:
+            metric_card("Data Sources", "1 Active", "Real-time", "normal")
+        else:
+            metric_card("Data Sources", "Demo Mode", "Sample data", "normal")
     
     # Real data display
     st.subheader("📊 Available Data")
@@ -535,7 +588,7 @@ def dashboard_page():
     col1, col2 = st.columns([2, 1])
     
     with col1:
-        if not competitions.empty:
+        if competitions is not None and not competitions.empty:
             # Show real competitions data
             fig = go.Figure()
             
@@ -562,7 +615,7 @@ def dashboard_page():
             st.info("No competition data available. Please check your API connection.")
     
     with col2:
-        if not competitions.empty:
+        if competitions is not None and not competitions.empty:
             st.subheader("🏆 Top Competitions")
             
             # Show top 5 competitions
@@ -581,8 +634,12 @@ def dashboard_page():
         
         # Show API status
         st.subheader("🔗 API Status")
-        st.success("✅ Football-Data.org API Connected")
-        st.info("📊 Real-time data available")
+        if competition_count > 0:
+            st.success("✅ Football-Data.org API Connected")
+            st.info("📊 Real-time data available")
+        else:
+            st.warning("⚠️ Running in Demo Mode")
+            st.info("💡 Add a valid API key in Settings to enable live data")
         st.warning("⚠️ Player data requires additional API sources")
 
 def data_collection_page():
@@ -597,22 +654,27 @@ def data_collection_page():
     # API Status Check
     st.subheader("🔗 API Connection Status")
     
+    competitions = pd.DataFrame()  # Initialize to prevent UnboundLocalError
+    
     try:
         competitions = st.session_state.data_collector.get_competitions()
-        if not competitions.empty:
+        if competitions is not None and not competitions.empty:
             st.success("✅ Football-Data.org API connected successfully!")
             st.info(f"📈 Available competitions: {len(competitions)}")
         else:
-            st.error("❌ API connection failed. Please check your API key.")
-            return
+            st.warning("⚠️ API connection failed or returned no data. Please check your API key.")
+            st.info("💡 The app will work in demo mode. Add a valid API key in Settings to enable live data.")
+            # Don't return - allow user to see the rest of the page
+            competitions = pd.DataFrame()
     except Exception as e:
         st.error(f"❌ API Error: {str(e)}")
-        return
+        st.info("💡 The app will work in demo mode. Check your API key in Settings.")
+        competitions = pd.DataFrame()
     
     # Competition Selection
     st.subheader("🏆 Select Competition")
     
-    if not competitions.empty:
+    if competitions is not None and not competitions.empty:
         competition_options = {f"{row['name']} ({row['area']})": row['id'] 
                              for _, row in competitions.iterrows()}
         
@@ -1221,11 +1283,13 @@ def settings_page():
     main_header()
     st.subheader("🔐 API Configuration")
     fd_present = bool(os.getenv('FOOTBALL_DATA_API_KEY'))
+    sm_present = bool(os.getenv('SPORTMONKS_API_KEY'))
     ra_present = bool(os.getenv('RAPID_API_KEY'))
-    st.markdown(f"Current status: Football-Data key: {'✅ set' if fd_present else '❌ missing'} · RapidAPI key: {'✅ set' if ra_present else '❌ missing'}")
+    st.markdown(f"Current status: Football-Data: {'✅ set' if fd_present else '❌ missing'} · Sportmonks: {'✅ set' if sm_present else '❌ missing'} · RapidAPI: {'✅ set' if ra_present else '❌ missing'}")
 
-    fd_key = st.text_input("Football-Data.org API Key", type="password", placeholder="paste key…")
-    ra_key = st.text_input("RapidAPI Key (optional)", type="password", placeholder="paste key…")
+    fd_key = st.text_input("Football-Data.org API Key", type="password", placeholder="paste key…", value=os.getenv('FOOTBALL_DATA_API_KEY', ''))
+    sm_key = st.text_input("Sportmonks API Key", type="password", placeholder="paste key…", value=os.getenv('SPORTMONKS_API_KEY', ''))
+    ra_key = st.text_input("RapidAPI Key (optional)", type="password", placeholder="paste key…", value=os.getenv('RAPID_API_KEY', ''))
 
     col1, col2 = st.columns(2)
     with col1:
@@ -1242,13 +1306,16 @@ def settings_page():
                             existing[k.strip()] = v
                 if fd_key:
                     existing['FOOTBALL_DATA_API_KEY'] = fd_key
-                if ra_key is not None:
+                if sm_key:
+                    existing['SPORTMONKS_API_KEY'] = sm_key
+                if ra_key:
                     existing['RAPID_API_KEY'] = ra_key
                 # Write back
                 content = "\n".join([f"{k}={v}" for k, v in existing.items()]) + "\n"
                 env_path.write_text(content, encoding="utf-8")
                 # Reload into process
                 os.environ['FOOTBALL_DATA_API_KEY'] = fd_key or os.environ.get('FOOTBALL_DATA_API_KEY', '')
+                os.environ['SPORTMONKS_API_KEY'] = sm_key or os.environ.get('SPORTMONKS_API_KEY', '')
                 os.environ['RAPID_API_KEY'] = ra_key or os.environ.get('RAPID_API_KEY', '')
                 st.success(f"Saved .env at {env_path}")
                 st.info("Press R to rerun and apply.")

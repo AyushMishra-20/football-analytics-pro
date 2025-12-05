@@ -28,6 +28,7 @@ def get_api_key(key_name: str) -> Optional[str]:
 DEFAULT_API_KEY = get_api_key("FOOTBALL_DATA_API_KEY")
 DEFAULT_RAPID_KEY = get_api_key("RAPID_API_KEY")
 DEFAULT_SPORTSDB_KEY = get_api_key("SPORTSDB_API_KEY")
+DEFAULT_SPORTMONKS_KEY = get_api_key("SPORTMONKS_API_KEY")
 
 class FootballDataCollector:
     """
@@ -40,7 +41,8 @@ class FootballDataCollector:
         base_url: str = "https://api.football-data.org/v2",
         base_url_api_football: str = "https://v3.football.api-sports.io",
         base_url_sportsdb: str = "https://www.thesportsdb.com/api/v1/json/1",
-        base_url_understat: str = "https://understat.com"
+        base_url_understat: str = "https://understat.com",
+        base_url_sportmonks: str = "https://api.sportmonks.com/v3/football"
     ):
         # prefer explicit api_key passed in; fall back to .env
         self.api_key = api_key or DEFAULT_API_KEY
@@ -57,6 +59,9 @@ class FootballDataCollector:
         self.base_url_sportsdb = base_url_sportsdb
         # Understat base
         self.base_url_understat = base_url_understat
+        # Sportmonks API config
+        self.sportmonks_api_key = DEFAULT_SPORTMONKS_KEY
+        self.base_url_sportmonks = base_url_sportmonks
 
         # requests session with retries/backoff
         self.session = requests.Session()
@@ -97,10 +102,113 @@ class FootballDataCollector:
         except Exception:
             raise
 
-    def get_competitions(self):
-        url = f"{self.base_url}/competitions"
-        resp = self._request("GET", url)
-        return resp.json()
+    def get_competitions_sportmonks(self) -> pd.DataFrame:
+        """Get competitions from Sportmonks API"""
+        try:
+            if not self.sportmonks_api_key:
+                return pd.DataFrame()
+            
+            url = f"{self.base_url_sportmonks}/leagues"
+            params = {"api_token": self.sportmonks_api_key}
+            
+            resp = self.session.get(url, params=params, timeout=10)
+            resp.raise_for_status()
+            data = resp.json()
+            
+            # Sportmonks returns data in 'data' field
+            competitions_data = data.get('data', [])
+            if not competitions_data:
+                return pd.DataFrame()
+            
+            competitions = []
+            for comp in competitions_data:
+                try:
+                    comp_data = {
+                        'id': comp.get('id'),
+                        'name': comp.get('name', 'Unknown'),
+                        'code': comp.get('short_code', 'N/A'),
+                        'area': comp.get('country', {}).get('name', 'Unknown') if isinstance(comp.get('country'), dict) else 'Unknown',
+                        'season_start': 'N/A',
+                        'season_end': 'N/A'
+                    }
+                    competitions.append(comp_data)
+                except Exception as e:
+                    print(f"Error processing Sportmonks competition: {e}")
+                    continue
+            
+            df = pd.DataFrame(competitions)
+            print(f"Successfully fetched {len(df)} competitions from Sportmonks")
+            return df
+            
+        except Exception as e:
+            print(f"Error fetching competitions from Sportmonks: {e}")
+            return pd.DataFrame()
+    
+    def get_competitions(self) -> pd.DataFrame:
+        """Get available competitions/leagues - tries Football-Data.org first, then Sportmonks"""
+        # Try Football-Data.org first
+        try:
+            url = f"{self.base_url}/competitions"
+            
+            # Check if API key is available
+            if self.api_key:
+                resp = self._request("GET", url)
+                data = resp.json()
+                
+                # Handle different response formats
+                competitions_data = data.get('competitions', [])
+                if not competitions_data and isinstance(data, list):
+                    competitions_data = data
+                
+                if competitions_data:
+                    competitions = []
+                    for comp in competitions_data:
+                        try:
+                            comp_data = {
+                                'id': comp.get('id'),
+                                'name': comp.get('name', 'Unknown'),
+                                'code': comp.get('code', 'N/A'),
+                                'area': comp.get('area', {}).get('name', 'Unknown') if isinstance(comp.get('area'), dict) else str(comp.get('area', 'Unknown'))
+                            }
+                            
+                            # Handle currentSeason which might be missing
+                            if comp.get('currentSeason'):
+                                comp_data.update({
+                                    'season_start': comp['currentSeason'].get('startDate', 'Unknown'),
+                                    'season_end': comp['currentSeason'].get('endDate', 'Unknown')
+                                })
+                            else:
+                                comp_data.update({
+                                    'season_start': 'N/A',
+                                    'season_end': 'N/A'
+                                })
+                            
+                            competitions.append(comp_data)
+                        except Exception as e:
+                            print(f"Error processing competition {comp.get('name', 'unknown')}: {e}")
+                            continue
+                    
+                    df = pd.DataFrame(competitions)
+                    print(f"Successfully fetched {len(df)} competitions from Football-Data.org")
+                    return df
+        except requests.exceptions.HTTPError as e:
+            if e.response.status_code == 403:
+                print("Football-Data.org: 403 Forbidden. Trying Sportmonks API...")
+            elif e.response.status_code == 429:
+                print("Football-Data.org: Rate limit exceeded. Trying Sportmonks API...")
+            else:
+                print(f"Football-Data.org: HTTP Error {e.response.status_code}. Trying Sportmonks API...")
+        except Exception as e:
+            print(f"Football-Data.org error: {e}. Trying Sportmonks API...")
+        
+        # Fallback to Sportmonks if Football-Data.org fails
+        if self.sportmonks_api_key:
+            print("Attempting to fetch competitions from Sportmonks API...")
+            sportmonks_df = self.get_competitions_sportmonks()
+            if not sportmonks_df.empty:
+                return sportmonks_df
+        
+        return pd.DataFrame()
 
     def get_teams(self, competition_id: int) -> pd.DataFrame:
         """Get teams from a specific competition"""
