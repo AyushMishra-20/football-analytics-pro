@@ -25,7 +25,7 @@ def _calculate_age_from_birthdate(birthdate_str):
 # Add src directory to path for imports
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from data_collector import FootballDataCollector
+from data_collector import FootballDataCollector, get_api_key
 from performance_analyzer import PlayerPerformanceAnalyzer
 from ml_recommendations import PlayerRecommendationSystem
 import os
@@ -197,21 +197,52 @@ def _check_sportsdb_health(sample_query: str = "bruno") -> dict:
 def _check_sportmonks_health() -> dict:
     try:
         collector = FootballDataCollector()
-        df = collector.get_competitions_sportmonks()
+        # Check if API key is available
+        if not collector.sportmonks_api_key:
+            return {"ok": False, "count": 0, "error": "API key not configured"}
+        # Use raise_on_error=True to get detailed error messages
+        df = collector.get_competitions_sportmonks(raise_on_error=True)
         if df is None:
             return {"ok": False, "count": 0, "error": "API returned None"}
         return {"ok": not df.empty, "count": len(df) if not df.empty else 0, "error": None}
+    except requests.exceptions.HTTPError as e:
+        error_msg = f"HTTP {e.response.status_code}"
+        if e.response.status_code == 403:
+            error_msg = "403 Forbidden: Invalid API key"
+        elif e.response.status_code == 429:
+            error_msg = "429 Rate Limit: Too many requests"
+        elif e.response.status_code == 401:
+            error_msg = "401 Unauthorized: Invalid API key"
+        # Try to get more details from response
+        try:
+            error_detail = e.response.json().get('message', '')
+            if error_detail:
+                error_msg += f": {error_detail}"
+        except:
+            pass
+        return {"ok": False, "count": 0, "error": error_msg}
+    except ValueError as e:
+        # Handle ValueError from missing API key
+        return {"ok": False, "count": 0, "error": str(e)}
     except Exception as e:
-        error_msg = str(e)
+        error_msg = str(e) if e else "Unknown error"
+        # Handle cases where exception might not be a string
+        if not isinstance(error_msg, str):
+            error_msg = repr(e)
         if "403" in error_msg or "Forbidden" in error_msg:
             error_msg = "403 Forbidden: Invalid API key"
         elif "429" in error_msg:
             error_msg = "429 Rate Limit: Too many requests"
+        elif "401" in error_msg or "Unauthorized" in error_msg:
+            error_msg = "401 Unauthorized: Invalid API key"
         return {"ok": False, "count": 0, "error": error_msg}
 
 def api_status_panel():
-    fd_key_present = bool(os.getenv('FOOTBALL_DATA_API_KEY'))
-    rapid_key_present = bool(os.getenv('RAPID_API_KEY'))
+    # Use get_api_key to check both Streamlit secrets and environment variables
+    fd_key_present = bool(get_api_key('FOOTBALL_DATA_API_KEY'))
+    rapid_key_present = bool(get_api_key('RAPID_API_KEY'))
+    sm_key_present = bool(get_api_key('SPORTMONKS_API_KEY'))
+    
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         st.caption("Football-Data.org")
@@ -227,7 +258,6 @@ def api_status_panel():
             st.warning("Key missing")
     with col2:
         st.caption("Sportmonks")
-        sm_key_present = bool(os.getenv('SPORTMONKS_API_KEY'))
         if sm_key_present:
             sm = _check_sportmonks_health()
             if sm.get("ok"):

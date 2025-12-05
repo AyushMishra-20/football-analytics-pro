@@ -102,22 +102,33 @@ class FootballDataCollector:
         except Exception:
             raise
 
-    def get_competitions_sportmonks(self) -> pd.DataFrame:
-        """Get competitions from Sportmonks API"""
+    def get_competitions_sportmonks(self, raise_on_error: bool = False) -> pd.DataFrame:
+        """Get competitions from Sportmonks API
+        
+        Args:
+            raise_on_error: If True, raises exceptions instead of returning empty DataFrame
+        """
         try:
             if not self.sportmonks_api_key:
+                error_msg = "Sportmonks API key not configured"
+                print(error_msg)
+                if raise_on_error:
+                    raise ValueError(error_msg)
                 return pd.DataFrame()
             
             url = f"{self.base_url_sportmonks}/leagues"
+            # Sportmonks v3 uses api_token as query parameter
             params = {"api_token": self.sportmonks_api_key}
+            headers = {"Accept": "application/json"}
             
-            resp = self.session.get(url, params=params, timeout=10)
+            resp = self.session.get(url, params=params, headers=headers, timeout=10)
             resp.raise_for_status()
             data = resp.json()
             
             # Sportmonks returns data in 'data' field
             competitions_data = data.get('data', [])
             if not competitions_data:
+                print("Sportmonks API returned empty data")
                 return pd.DataFrame()
             
             competitions = []
@@ -140,8 +151,37 @@ class FootballDataCollector:
             print(f"Successfully fetched {len(df)} competitions from Sportmonks")
             return df
             
+        except requests.exceptions.HTTPError as e:
+            error_msg = f"HTTP {e.response.status_code}"
+            if e.response.status_code == 401:
+                error_msg = "401 Unauthorized: Invalid API key"
+            elif e.response.status_code == 403:
+                error_msg = "403 Forbidden: Invalid API key or insufficient permissions"
+            elif e.response.status_code == 429:
+                error_msg = "429 Rate Limit: Too many requests"
+            try:
+                error_detail = e.response.json().get('message', '')
+                if error_detail:
+                    error_msg += f": {error_detail}"
+            except:
+                pass
+            print(f"Sportmonks API HTTP error: {error_msg}")
+            if raise_on_error:
+                raise requests.exceptions.HTTPError(error_msg, response=e.response) from e
+            return pd.DataFrame()
+        except requests.exceptions.RequestException as e:
+            error_msg = f"Request error: {str(e)}"
+            print(f"Sportmonks API request error: {error_msg}")
+            if raise_on_error:
+                raise
+            return pd.DataFrame()
         except Exception as e:
-            print(f"Error fetching competitions from Sportmonks: {e}")
+            error_msg = str(e) if e else "Unknown error"
+            if not isinstance(error_msg, str):
+                error_msg = repr(e)
+            print(f"Error fetching competitions from Sportmonks: {error_msg}")
+            if raise_on_error:
+                raise
             return pd.DataFrame()
     
     def get_competitions(self) -> pd.DataFrame:
