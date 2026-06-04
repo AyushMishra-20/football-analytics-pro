@@ -10,7 +10,8 @@ import re
 import time
 from urllib.parse import urljoin
 
-load_dotenv()
+# Load environment variables from the repository .env file in the parent folder
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 # Try to get API keys from environment variables or Streamlit secrets
 def get_api_key(key_name: str) -> Optional[str]:

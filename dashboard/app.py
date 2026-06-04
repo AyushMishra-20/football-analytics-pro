@@ -8,7 +8,8 @@ import sys
 import os
 from dotenv import load_dotenv
 import os
-load_dotenv()
+# Load environment variables from the repository .env file in the parent folder
+load_dotenv(os.path.join(os.path.dirname(__file__), '..', '.env'))
 
 # Load environment variables from .env file
 # Add src directory to path for imports
@@ -334,9 +335,9 @@ def load_real_data():
             collector = FootballDataCollector(api_key=api_key)
             
             # Display API key status (masked for security)
-            api_key = collector.football_data_api_key
-            if api_key:
-                masked_key = f"{api_key[:4]}...{api_key[-4:]}" if len(api_key) > 8 else "****"
+            resolved_api_key = collector.api_key
+            if resolved_api_key:
+                masked_key = f"{resolved_api_key[:4]}...{resolved_api_key[-4:]}" if len(resolved_api_key) > 8 else "****"
                 st.info(f"Using API key: {masked_key}")
             else:
                 st.warning("API key not found. Falling back to sample data.")
@@ -354,7 +355,7 @@ def load_real_data():
             
             # Get Premier League teams
             st.info("Fetching team data for Premier League...")
-            teams_df = collector.get_teams('PL')  # PL is the code for Premier League
+            teams_df = collector.get_teams(2021)  # Premier League competition ID
             
             if teams_df.empty:
                 st.warning("Failed to fetch team data. API rate limit may have been reached or there's an issue with the API key.")
