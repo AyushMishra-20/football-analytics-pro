@@ -55,7 +55,7 @@ class PlayerPerformanceAnalyzer:
         return {
             'total_xG': shots_data['xG'].sum(),
             'avg_xG_per_shot': shots_data['xG'].mean(),
-            'xG_per_90': (shots_data['xG'].sum() / shots_data['minutes_played'].sum()) * 90,
+            'xG_per_90': (shots_data['xG'].sum() / max(1.0, shots_data['minutes_played'].sum() if 'minutes_played' in shots_data.columns else 90.0)) * 90,
             'shots_total': len(shots_data),
             'shots_on_target': len(shots_data[shots_data['on_target'] == True]) if 'on_target' in shots_data.columns else 0
         }

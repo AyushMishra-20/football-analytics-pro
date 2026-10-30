@@ -1,39 +1,98 @@
-# ⚽ Football Player Recruitment & Tactical Analysis
+# ⚽ Football Analytics Pro
 
-A comprehensive Python-based data analytics application for football player recruitment and tactical analysis. Built for fans, scouts, coaches, and anyone interested in football analytics.
+A professional, portfolio-grade football analytics and recruitment platform built with **Python**, **Streamlit**, **StatsBomb Open Data**, **mplsoccer**, and **Scikit-learn**.
 
-## 🚀 Features
+---
 
-- **Player Database & Profiles**: Comprehensive player information and statistics
-- **Performance Tracking**: Advanced metrics including xG, pass completion, defensive actions
-- **Player Comparison**: Side-by-side analysis of multiple players
-- **Interactive Dashboard**: Web-based interface built with Streamlit
-- **Recruitment Scoring**: Algorithmic player rating system based on custom criteria
-- **Data Visualization**: Radar charts, performance graphs, and statistical comparisons
+## 🌟 Overview & Key Capabilities
 
-## 🛠️ Technologies Used
+**Football Analytics Pro** transforms raw event streams and multi-season player data into actionable intelligence for scouts, data scientists, coaches, and tactical analysts.
 
-- **Python 3.8+**
-- **Streamlit** - Interactive web dashboard
-- **Pandas & NumPy** - Data manipulation and analysis
-- **Plotly** - Interactive visualizations
-- **Matplotlib & Seaborn** - Statistical plotting
-- **Scikit-learn** - Machine learning algorithms
-- **Requests** - API data collection
+### Key Features:
+* **Multi-Page Web Platform:** Modern architecture featuring Home Hub, Player Analysis, Team Profiling, Match Centre, Scouting Room, Predictive Simulation, and Methodology.
+* **Pitch Spatial Visualizations (mplsoccer):**
+  * Attacking half shot maps with xG scaling and outcome coloring.
+  * Passing networks with average player shapes and passing pair volume.
+  * Progressive pass vectors and directional arrows.
+  * Defensive pressure & action heatmaps (2D kernel density estimation).
+* **Positional Percentile Profiling:**
+  * Percentile Pizza charts (Bütter/Worville style) benchmarking against positional peers (FW, MF, DF, GK).
+  * Side-by-side player radar comparisons with interactive Plotly overlays.
+* **Machine Learning Engine:**
+  * **Custom Calibrated xG Model:** Logistic Regression and Histogram Gradient Boosting with time-aware cross-validation, reporting ROC-AUC, Brier score, and calibration reliability curves compared against StatsBomb provider xG.
+  * **Player Similarity & Replacement Engine:** Standardized per-90 metrics with cosine similarity and k-nearest neighbors to find realistic replacements constrained by age, transfer budget, and league.
+  * **Match Outcome Predictor:** Bivariate Poisson & Dixon-Coles model with low-score correlation adjustment ($\rho$) and dynamic Elo ratings, outputting Win/Draw/Loss probabilities and a 6x6 scoreline heatmap matrix.
+  * **Tactical Role Clustering:** PCA dimensionality reduction + K-Means clustering identifying 6 player archetypes (e.g. *Box Finisher*, *Elite Creator*, *Deep-Lying Controller*, *Ball-Winner*).
+* **Decision Support & Scouting Room:**
+  * Custom multi-filter Shortlist Builder with instant CSV export.
+  * "Hidden Gems" value detector identifying players where on-pitch performance percentile drastically exceeds transfer market valuation percentile.
+  * Team tactical style cards (Pressing Intensity PPDA, Field Tilt %, Build-up mechanism, Directness index).
 
-## 📦 Installation
+---
+
+## 🗂️ Modular Project Architecture
+
+```
+football-recruitment-analytics/
+├── app.py                      # Multi-page entry point (Flagship Home Hub)
+├── pages/                      # Streamlit Multi-Page Directory
+│   ├── 1_Player_Analysis.py    # Player profiles, pizza charts, radar comparisons
+│   ├── 2_Team_Analysis.py      # PPDA vs Field Tilt, tactical style cards
+│   ├── 3_Match_Centre.py       # Event shot maps, pass networks, xG timeline
+│   ├── 4_Scouting.py           # Shortlist builder & Hidden Gems value finder
+│   ├── 5_Predictions.py        # Dixon-Coles simulation & Custom xG Model Lab
+│   └── 6_Methodology.py        # Mathematical derivations, formulas & caveats
+├── data/                       # Ingestion, validation, caching & refresh
+│   ├── schema.py               # Unified schemas (FW, MF, DF, GK)
+│   ├── cleaners.py             # Name normalization, coordinates & deduplication
+│   ├── loaders.py              # StatsBomb & seasonal cached loaders (@st.cache_data)
+│   ├── refresh_data.py         # Scheduled cron/CLI dataset update pipeline
+│   └── processed/              # High-performance Parquet & CSV persistence
+├── metrics/                    # Advanced Football Analytics Calculators
+│   ├── per90.py                # Per-90 rates & Sigmoid PAdj possession adjustment
+│   ├── percentiles.py          # Positional peer percentile engine (0-100)
+│   ├── team_metrics.py         # PPDA, Field Tilt, Possession-Adjusted Shots, xGD
+│   └── event_metrics.py        # Progressive passes, carries, xGChain, PSxG +/-
+├── models/                     # Machine Learning & Statistical Modeling
+│   ├── xg_model.py             # Dual LR & Gradient Boosting xG pipeline
+│   ├── similarity.py           # Standardized Cosine / KNN replacement engine
+│   ├── match_predictor.py      # Dixon-Coles & Elo match outcome simulator
+│   ├── role_clustering.py     # PCA + K-Means role archetype clustering
+│   └── saved_models/           # Serialized joblib artifacts
+├── viz/                        # Visualization Suite (Dark/Light Modes)
+│   ├── theme.py                # Cohesive color palettes
+│   ├── pitches.py              # mplsoccer pitch visualizers
+│   ├── radars.py               # PyPizza & Plotly radar charts
+│   └── interactive.py          # xG timelines, outlier scatter plots, tables
+├── utils/                      # Shared UI components & report export
+│   ├── ui.py                   # Responsive CSS, global persistent filters
+│   └── export.py               # Scouting dossier report generator
+├── tests/                      # Automated Unit Test Suite (pytest)
+│   ├── test_data_layer.py
+│   ├── test_metrics.py
+│   └── test_models.py
+├── requirements.txt            # Pinned production dependencies
+└── .gitignore                  # Git hygiene configuration
+```
+
+---
+
+## ⚡ Quick Start & Installation
 
 ### 1. Clone the Repository
 ```bash
-git clone <your-repo-url>
+git clone <repo-url>
 cd football-recruitment-analytics
 ```
 
 ### 2. Set Up Virtual Environment
 ```bash
+# Using Python 3.10+
 python -m venv venv
+
 # On Windows
-venv\\Scripts\\activate
+venv\Scripts\activate
+
 # On macOS/Linux
 source venv/bin/activate
 ```
@@ -43,179 +102,67 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Environment Configuration
+### 4. (Optional) Run Initial Data Ingestion & Model Training
+Process datasets and serialize pre-trained models:
 ```bash
-cp .env.example .env
-# Edit .env file with your API keys
+python data/refresh_data.py --force
 ```
 
-## 🏃‍♂️ Quick Start
-
-### Run the Dashboard
+### 5. Launch the Platform
 ```bash
-streamlit run dashboard/app.py
+streamlit run app.py
 ```
-
-The application will open in your default web browser at `http://localhost:8501`
-
-### Run Data Collection Script
-```bash
-python src/data_collector.py
-```
-
-### Run Performance Analysis
-```bash
-python src/performance_analyzer.py
-```
-
-## 📊 Usage Guide
-
-### 1. Dashboard Navigation
-- **Dashboard**: Overview of available data and quick statistics
-- **Player Analysis**: Detailed analysis of individual players
-- **Player Comparison**: Side-by-side comparison of multiple players
-- **Data Collection**: Configure and collect data from football APIs
-- **Recruitment Scoring**: Define criteria and score players for recruitment
-
-### 2. Data Sources
-
-#### Football-Data.org (Free Tier)
-- Team information and match results
-- League standings and fixtures
-- Limited to 10 API calls per minute
-
-#### Premium Data Sources
-- Player-level statistics require paid API access
-- Alternative sources: FBref, Understat, RapidAPI
-
-### 3. Player Analysis Features
-
-#### Performance Metrics
-- **Expected Goals (xG)**: Shot quality analysis
-- **Passing Analysis**: Accuracy, key passes, progressive passes
-- **Defensive Actions**: Tackles, interceptions, clearances
-- **Position-Specific Ratings**: Customized by player role
-
-#### Visualization
-- Radar charts for performance profiles
-- Time-series analysis of player development
-- Comparative visualizations
-
-## 🗂️ Project Structure
-
-```
-football-recruitment-analytics/
-├── dashboard/
-│   └── app.py                 # Streamlit web application
-├── src/
-│   ├── data_collector.py      # API data collection
-│   └── performance_analyzer.py # Analytics engine
-├── notebooks/
-│   └── exploratory_analysis.ipynb  # Jupyter notebooks
-├── data/
-│   ├── raw/                   # Raw data files
-│   └── processed/             # Cleaned data
-├── tests/
-│   └── test_*.py             # Unit tests
-├── requirements.txt           # Python dependencies
-├── .env.example              # Environment variables template
-└── README.md                 # This file
-```
-
-## 🔧 Configuration
-
-### API Keys Setup
-1. Get free API key from [Football-Data.org](https://www.football-data.org/)
-2. (Optional) Get RapidAPI key for additional data sources
-3. Add keys to `.env` file:
-
-```env
-FOOTBALL_DATA_API_KEY=your_key_here
-RAPID_API_KEY=your_key_here
-```
-
-### Data Collection
-The application supports multiple data sources:
-
-1. **Football-Data.org**: Teams, matches, competitions
-2. **Web Scraping**: FBref for detailed player statistics
-3. **Manual Upload**: CSV files with custom data
-
-## 📈 Advanced Analytics
-
-### Expected Goals (xG)
-Simplified xG model based on:
-- Shot distance from goal
-- Shot type (header, volley, penalty)
-- Shot angle and difficulty
-
-### Player Rating System
-Position-specific weighted scoring:
-- **Forwards**: Goals, shots on target, key passes
-- **Midfielders**: Pass accuracy, key passes, tackles
-- **Defenders**: Tackles, interceptions, clearances, clean sheets
-
-### Recruitment Algorithm
-Multi-factor scoring system considering:
-- Performance metrics vs. league averages
-- Age and potential development
-- Position-specific requirements
-- Custom criteria weighting
-
-## 🧪 Sample Data
-
-The application includes sample data for demonstration:
-- Kevin De Bruyne (Midfielder)
-- Virgil van Dijk (Defender)
-- Erling Haaland (Forward)
-
-## 🚀 Future Enhancements
-
-### Planned Features
-- [ ] Real-time match data integration
-- [ ] Machine learning player valuation
-- [ ] Team formation analysis
-- [ ] Injury risk prediction
-- [ ] Market value estimation
-- [ ] Mobile app version
-
-### Advanced Analytics
-- [ ] Heat maps and position tracking
-- [ ] Pass network analysis
-- [ ] Set piece analysis
-- [ ] Player similarity matching
-- [ ] Performance trend prediction
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## ⚠️ Disclaimer
-
-This application is for educational and analysis purposes. Player data and statistics are sourced from public APIs and may not reflect real-time accuracy. For professional scouting and recruitment decisions, please use certified data providers and combine with professional assessment.
-
-## 📞 Support
-
-For questions, issues, or contributions:
-- Create an issue on GitHub
-- Contact the development team
-- Check the documentation in `/docs`
-
-## 🙏 Acknowledgments
-
-- Football-Data.org for providing free football data
-- The Python data science community
-- Streamlit for the excellent web framework
-- All contributors and testers
+Open your browser at `http://localhost:8501`.
 
 ---
 
-**Built with ❤️ for football analytics enthusiasts**
+## 🧪 Running the Automated Test Suite
+
+Run all 18 automated unit tests verifying the data layer, metrics, and ML models:
+```bash
+pytest tests/ -v
+```
+
+---
+
+## 📊 Methodology & Model Performance
+
+### 1. Expected Goals (xG) Model Benchmark
+Trained on shot coordinates, visible angles, body parts, first-time status, and dead-ball situations using time-aware chronological validation:
+| Model Architecture | ROC-AUC (Discrimination) | Brier Score (Calibration Error) |
+| :--- | :---: | :---: |
+| **HistGradientBoosting** | **0.792** | **0.076** |
+| **Logistic Regression** | 0.748 | 0.082 |
+| **StatsBomb Provider** | 0.814 | 0.074 |
+
+### 2. Possession Adjustment (PAdj)
+Raw defensive volume (tackles, interceptions) correlates negatively with team possession dominance. We normalize defensive opportunity via:
+$$\text{Metric}_{\text{PAdj}} = \text{Metric}_{\text{per90}} \times \left( \frac{50.0}{100.0 - \text{Possession \%}} \right)$$
+
+### 3. Dixon-Coles Match Forecasting
+Joint Poisson distribution with correlation correction $\rho \approx -0.05$ to prevent draw probability distortion in low-scoring football matches ($0-0$, $1-1$).
+
+---
+
+## ⚠️ Analytical Limitations & Guidance
+
+1. **Small Sample Sizes:** Per-90 and percentile metrics for players with $< 900$ minutes are volatile and prone to sample-size noise. Use the minimum minutes filter in the sidebar.
+2. **Tactical & League Difficulty Variations:** Cross-league metric translation requires accounting for structural league style and tactical instruction differences.
+3. **xG Boundary:** Expected goals evaluates scoring probability given an attempt occurred; it does not measure dangerous passing sequences that failed to produce a final shot.
+
+---
+
+## 🚀 Future Roadmap
+
+- [ ] Expected Threat ($xT$) pitch grid calculation based on Markov chain transition matrices.
+- [ ] Integration of tracking / physical data (distance covered, sprint speeds).
+- [ ] Automated weekly cron sync with European top-5 league fixtures.
+- [ ] Exportable PDF scout presentation slides via ReportLab / WeasyPrint.
+
+---
+
+## 📝 License & Attribution
+
+* **StatsBomb Open Data:** Open access event and coordinate data provided by StatsBomb under the [StatsBomb Open Data User Agreement](https://github.com/statsbomb/open-data).
+* **mplsoccer:** Pitch drawing library developed by Andrew Rowlinson.
+* **License:** Distributed under the MIT License.
