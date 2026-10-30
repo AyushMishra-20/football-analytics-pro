@@ -6,12 +6,15 @@ calibrated machine learning models, and advanced tactical metrics.
 
 import sys
 import os
+from pathlib import Path
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# Ensure project root is in Python path
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Ensure project root is in Python path so imports resolve from either
+# entrypoint (app.py directly, or dashboard/enhanced_app.py shim).
+_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(_ROOT))
 
 from utils.ui import setup_page_header, render_global_sidebar, get_filtered_players, render_csv_export_button
 from data.loaders import load_unified_team_season_stats
@@ -123,17 +126,17 @@ mc1, mc2, mc3 = st.columns(3)
 with mc1:
     st.markdown("#### 👤 Player Analysis")
     st.markdown("Deep dive into individual shot maps, percentiles, pizza charts, and side-by-side comparison.")
-    st.page_link("pages/1_Player_Analysis.py", label="Explore Player Profiles →", icon="🔍")
+    st.page_link(str(_ROOT / "pages" / "1_Player_Analysis.py"), label="Explore Player Profiles →", icon="🔍")
 
 with mc2:
     st.markdown("#### 🏟️ Team & Match Centre")
     st.markdown("Inspect match event streams, passing networks, heatmaps, and live xG timelines from StatsBomb.")
-    st.page_link("pages/3_Match_Centre.py", label="Open Match Centre →", icon="⚡")
+    st.page_link(str(_ROOT / "pages" / "3_Match_Centre.py"), label="Open Match Centre →", icon="⚡")
 
 with mc3:
     st.markdown("#### 🔭 Scouting & Predictions")
     st.markdown("Find hidden gems, build custom shortlists, and simulate match scorelines with Dixon-Coles.")
-    st.page_link("pages/4_Scouting.py", label="Launch Scouting Room →", icon="💎")
+    st.page_link(str(_ROOT / "pages" / "4_Scouting.py"), label="Launch Scouting Room →", icon="💎")
 
 st.divider()
 render_csv_export_button(players_df, filename="football_analytics_pro_players.csv", label="📥 Export Current Master Dataset (CSV)")

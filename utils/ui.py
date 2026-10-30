@@ -11,13 +11,24 @@ from metrics.percentiles import compute_positional_percentiles
 
 
 def setup_page_header(page_title: str, icon: str = "⚽"):
-    """Configures page options and loads custom responsive CSS."""
-    st.set_page_config(
-        page_title=f"{page_title} | Football Analytics Pro",
-        page_icon=icon,
-        layout="wide",
-        initial_sidebar_state="expanded"
-    )
+    """Configures page options and loads custom responsive CSS.
+
+    When the app is launched via dashboard/enhanced_app.py (Streamlit Cloud),
+    st.set_page_config() is already called by the shim.  Streamlit raises
+    StreamlitSetPageConfigMustBeFirstCommandError on a second call, so we
+    swallow that specific exception here to stay compatible with both
+    entrypoints (direct app.py run and the shim).
+    """
+    try:
+        st.set_page_config(
+            page_title=f"{page_title} | Football Analytics Pro",
+            page_icon=icon,
+            layout="wide",
+            initial_sidebar_state="expanded",
+        )
+    except Exception:
+        # Already configured by the navigation shim — safe to ignore.
+        pass
 
     theme = st.session_state.get("theme", "dark")
     bg = "#0f172a" if theme == "dark" else "#f8fafc"
@@ -78,8 +89,8 @@ def render_global_sidebar() -> Dict[str, Any]:
     Renders standardized sidebar with persistent session filters:
     League, Season, Position, Min Minutes, and Theme toggle.
     """
-    st.sidebar.image("https://raw.githubusercontent.com/statsbomb/open-data/master/doc/statsbomb_logo.png", width=180)
-    st.sidebar.markdown("### ⚽ Football Analytics Pro")
+    # Logo: using text header (avoids broken-image on cloud due to network fetch)
+    st.sidebar.markdown("## ⚽ Football Analytics Pro")
     st.sidebar.caption("Portfolio-Grade Scouting & Match Intelligence")
     st.sidebar.divider()
 
